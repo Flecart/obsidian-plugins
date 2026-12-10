@@ -43,3 +43,21 @@ export function parseEmbed(src: string, alt: string | null, width: string | null
 	// Obsidian falls back to the link text as alt when there is no `|`.
 	return { linkpath, height, caption: caption === linkpath || caption === src ? '' : caption };
 }
+
+/** Height changes smaller than this are ignored; see fittedHeight. */
+export const FIT_TOLERANCE = 8;
+
+/**
+ * The frame height to use, given its current height and the wanted one.
+ *
+ * A page whose layout fills its frame (a canvas sized to the viewport, say)
+ * always reports a content height a couple of pixels above the frame's own;
+ * following each report grows the frame without end, and every step makes the
+ * page re-layout (three.js reallocates its canvas), so animations stutter.
+ * Ignoring differences within a few pixels breaks that loop while still letting
+ * a genuinely taller, stacked layout get its room.
+ */
+export function fittedHeight(current: number, wanted: number): number {
+	if (!(wanted > 0)) return current;
+	return current > 0 && Math.abs(wanted - current) <= FIT_TOLERANCE ? current : wanted;
+}

@@ -17,7 +17,7 @@
 
 import { MarkdownRenderer, MarkdownView, Plugin, TFile } from 'obsidian';
 import { HEIGHT_REPORTER, htmlScriptRefs, joinPath, relativeSpecifiers, replaceSpecifiers, rewriteHtml } from './frame';
-import { isHtmlLink, parseEmbed } from './spec';
+import { fittedHeight, isHtmlLink, parseEmbed } from './spec';
 
 /** Below this frame width the page's own phone layout takes over: fit the frame to it. */
 const NARROW = 700;
@@ -172,7 +172,8 @@ export default class HtmlEmbedsPlugin extends Plugin {
 	private fit(frame: HTMLIFrameElement): void {
 		const content = Number(frame.dataset.contentHeight);
 		const narrow = frame.clientWidth > 0 && frame.clientWidth <= NARROW;
-		frame.style.height = `${narrow && content > 0 ? content : Number(frame.dataset.height)}px`;
+		const target = narrow && content > 0 ? content : Number(frame.dataset.height);
+		frame.style.height = `${fittedHeight(frame.getBoundingClientRect().height, target)}px`;
 	}
 
 	/** A page or script changed on disk: rebuild every frame. */
