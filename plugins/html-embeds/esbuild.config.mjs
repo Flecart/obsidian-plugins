@@ -5,7 +5,7 @@ import { builtinModules } from 'module';
 const prod = process.argv[2] === 'production';
 
 const context = await esbuild.context({
-    banner: { js: '/* Bundled by esbuild. Source: https://github.com/Flecart/obsidian-html-embeds */' },
+    banner: { js: '/* Bundled by esbuild. Source: https://github.com/Flecart/obsidian-plugins/tree/main/plugins/html-embeds */' },
     entryPoints: ['src/main.ts'],
     bundle: true,
     // keep: Obsidian ships CodeMirror; a second bundled copy makes facets and state fields silently inert.
