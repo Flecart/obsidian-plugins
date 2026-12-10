@@ -1,0 +1,87 @@
+/* AI edit markup: \AIadd, \AIdel, \AIdelmoved, \AInote */
+.cm-ai-syntax {
+    opacity: 0.55;
+}
+.cm-ai-add.cm-ai-body {
+    background-color: rgba(var(--color-green-rgb), 0.16);
+    border-bottom: 2px solid rgba(var(--color-green-rgb), 0.8);
+}
+.cm-ai-del.cm-ai-body,
+.cm-ai-delmoved.cm-ai-body {
+    background-color: rgba(var(--color-red-rgb), 0.12);
+    text-decoration: line-through;
+    text-decoration-color: rgb(var(--color-red-rgb));
+}
+.cm-ai-delmoved.cm-ai-body {
+    text-decoration-style: double;
+}
+.cm-ai-note.cm-ai-body {
+    background-color: rgba(var(--color-yellow-rgb), 0.22);
+    font-style: italic;
+}
+
+.cm-ai-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin: 0 3px 0 1px;
+    padding: 0 2px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-s, 4px);
+    font-family: var(--font-interface);
+    font-size: 0.78em;
+    font-style: normal;
+    vertical-align: baseline;
+    user-select: none;
+}
+.cm-ai-label {
+    color: var(--text-muted);
+    padding: 0 3px;
+}
+.cm-ai-btns .cm-ai-btn {
+    all: unset;
+    cursor: pointer;
+    padding: 0 4px;
+    border-radius: 3px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+.cm-ai-btns .cm-ai-btn.cm-ai-accept {
+    color: rgb(var(--color-green-rgb));
+}
+.cm-ai-btns .cm-ai-btn.cm-ai-reject {
+    color: rgb(var(--color-red-rgb));
+}
+.cm-ai-btns .cm-ai-btn:hover {
+    background-color: var(--background-modifier-hover);
+}
+
+.cm-ai-panel {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    font-family: var(--font-interface);
+    font-size: var(--font-ui-small);
+    background-color: var(--background-secondary);
+    border-bottom: 1px solid var(--background-modifier-border);
+}
+.cm-ai-panel .cm-ai-count {
+    margin-right: auto;
+    color: var(--text-muted);
+}
+.cm-ai-panel button {
+    padding: 1px 8px;
+    height: auto;
+    font-size: inherit;
+}
+.cm-ai-panel button.cm-ai-accept {
+    color: rgb(var(--color-green-rgb));
+}
+.cm-ai-panel button.cm-ai-reject {
+    color: rgb(var(--color-red-rgb));
+}
+.cm-ai-panel button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}

@@ -1,0 +1,10 @@
+{
+	"id": "ai-edit-markup",
+	"name": "AI Edit Markup",
+	"version": "0.1.0",
+	"minAppVersion": "1.0.0",
+	"description": "Review AI-suggested edits written as \\AIadd, \\AIdel, \\AIdelmoved and \\AInote: highlight them and accept or reject each one, or all at once.",
+	"author": "Angelo 'Flecart' Huang",
+	"authorUrl": "https://github.com/Flecart",
+	"isDesktopOnly": false
+}
