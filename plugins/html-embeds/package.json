@@ -1,0 +1,15 @@
+{
+    "name": "obsidian-html-embeds",
+    "version": "0.1.0",
+    "description": "Render ![[figure.html|height|caption]] embeds as interactive frames in Obsidian",
+    "main": "main.js",
+    "private": true,
+    "scripts": {
+        "dev": "node esbuild.config.mjs",
+        "build": "tsc --noEmit && node esbuild.config.mjs production",
+        "test": "tsx --test tests/*.test.ts",
+        "install-vault": "npm run build && mkdir -p \"$VAULT/.obsidian/plugins/html-embeds\" && cp main.js manifest.json styles.css \"$VAULT/.obsidian/plugins/html-embeds/\""
+    },
+    "author": "Angelo 'Flecart' Huang",
+    "license": "MIT"
+}

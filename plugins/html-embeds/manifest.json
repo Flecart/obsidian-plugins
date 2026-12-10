@@ -1,0 +1,10 @@
+{
+	"id": "html-embeds",
+	"name": "HTML Embeds",
+	"version": "0.1.0",
+	"minAppVersion": "1.0.0",
+	"description": "Render ![[figure.html|height|caption]] embeds as live, interactive frames in Reading view and Live Preview.",
+	"author": "Angelo 'Flecart' Huang",
+	"authorUrl": "https://github.com/Flecart",
+	"isDesktopOnly": false
+}

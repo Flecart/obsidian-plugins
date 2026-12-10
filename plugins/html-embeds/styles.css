@@ -1,0 +1,31 @@
+/* HTML Embeds: ![[figure.html|height|caption]] */
+.html-embeds-host.internal-embed {
+	display: block;
+	width: 100%;
+}
+.html-embeds-figure {
+	margin: 0.6em 0 1em;
+}
+.html-embeds-frame {
+	display: block;
+	width: 100%;
+	border: 0;
+	/* drag the corner to make a frame taller when its layout needs more room */
+	resize: vertical;
+	overflow: auto;
+	background: transparent;
+}
+.html-embeds-caption {
+	margin-top: 0.35em;
+	font-size: var(--font-smallest, 0.85em);
+	color: var(--text-muted);
+}
+.html-embeds-caption p {
+	margin: 0;
+}
+.html-embeds-missing {
+	padding: 0.6em 0.8em;
+	border: 1px dashed var(--background-modifier-error, #c33);
+	color: var(--text-error, #c33);
+	font-size: var(--font-smallest, 0.85em);
+}
