@@ -5,20 +5,29 @@
 // first `|` in `alt` — in Reading view and in Live Preview alike, and
 // re-creates it whenever the editor redraws. So instead of a markdown
 // post-processor (Reading view only), one MutationObserver finds every such
-// element in the workspace and fills it: an <iframe> on the file's resource
-// URL, plus an optional caption rendered as markdown. The page's relative
-// imports (./lib/x.js) resolve because the resource URL keeps the vault's
-// folder layout.
+// element in the workspace and fills it: an <iframe> holding the page with its
+// scripts inlined (see frame.ts for why), plus an optional caption rendered as
+// markdown.
 //
-// The frame runs the page's scripts: embed only HTML you trust.
+// The frame is NOT sandboxed: the page runs with Obsidian's own origin, so its
+// scripts could reach Obsidian and, through it, your files. Embed only HTML you
+// trust. (A sandboxed, opaque-origin frame was tried first: Chromium then never
+// reports the frame's content as visible, and figures that start WebGL only
+// when on screen stay blank.)
 
 import { MarkdownRenderer, MarkdownView, Plugin, TFile } from 'obsidian';
+import { HEIGHT_REPORTER, htmlScriptRefs, joinPath, relativeSpecifiers, replaceSpecifiers, rewriteHtml } from './frame';
 import { isHtmlLink, parseEmbed } from './spec';
+
+/** Below this frame width the page's own phone layout takes over: fit the frame to it. */
+const NARROW = 700;
 
 const DONE = 'htmlEmbedDone';
 
 export default class HtmlEmbedsPlugin extends Plugin {
 	private pending = false;
+	/** vault path → data: URL of the script with its own relative imports inlined. */
+	private scripts = new Map<string, Promise<string>>();
 
 	onload(): void {
 		const observer = new MutationObserver(() => this.schedule());
@@ -30,8 +39,20 @@ export default class HtmlEmbedsPlugin extends Plugin {
 		// A note opened or switched to re-renders its embeds.
 		this.registerEvent(this.app.workspace.on('layout-change', () => this.schedule()));
 		this.registerEvent(this.app.vault.on('modify', (f) => {
-			if (f instanceof TFile && isHtmlLink(f.path)) this.refresh(f);
+			if (f instanceof TFile && /\.(html?|m?js)$/i.test(f.path)) this.refresh();
 		}));
+		// Height reports from inside the frames, so a frame can grow to its
+		// content when the page switches to a narrow, stacked layout.
+		this.registerDomEvent(window, 'message', (e: MessageEvent) => {
+			const h = (e.data as { htmlEmbedsHeight?: unknown } | null)?.htmlEmbedsHeight;
+			if (typeof h !== 'number' || !(h > 0)) return;
+			document.querySelectorAll<HTMLIFrameElement>('iframe.html-embeds-frame').forEach((f) => {
+				if (f.contentWindow === e.source) {
+					f.dataset.contentHeight = String(h);
+					this.fit(f);
+				}
+			});
+		});
 	}
 
 	onunload(): void {
@@ -88,10 +109,10 @@ export default class HtmlEmbedsPlugin extends Plugin {
 		}
 		const frame = figure.createEl('iframe', { cls: 'html-embeds-frame' });
 		frame.dataset.path = file.path;
-		frame.setAttribute('src', this.app.vault.getResourcePath(file));
+		frame.dataset.height = String(spec.height);
 		frame.setAttribute('title', file.name);
-		frame.setAttribute('loading', 'lazy');
 		frame.style.height = `${spec.height}px`;
+		this.loadFrame(frame, file);
 
 		if (spec.caption) {
 			const cap = figure.createEl('figcaption', { cls: 'html-embeds-caption' });
@@ -99,11 +120,77 @@ export default class HtmlEmbedsPlugin extends Plugin {
 		}
 	}
 
-	/** Reload the frames showing a file that changed on disk. */
-	private refresh(file: TFile): void {
-		const src = this.app.vault.getResourcePath(file);
+	/** Fill a frame with its page; on failure, say why in place of the figure. */
+	private loadFrame(frame: HTMLIFrameElement, file: TFile): void {
+		this.srcdoc(file).then(
+			(doc) => frame.setAttribute('srcdoc', doc),
+			(err: unknown) => {
+				const box = createDiv({ cls: 'html-embeds-missing', text: `Could not load ${file.path}: ${String(err)}` });
+				frame.replaceWith(box);
+			},
+		);
+	}
+
+	/** The page as one document: relative scripts inlined, a <base> for the rest. */
+	private async srcdoc(file: TFile): Promise<string> {
+		const html = await this.app.vault.read(file);
+		const dir = file.parent && file.parent.path !== '/' ? file.parent.path : '';
+		const urls: Record<string, string> = {};
+		for (const ref of htmlScriptRefs(html)) {
+			const path = joinPath(dir, ref);
+			if (path) urls[ref] = await this.scriptUrl(path, new Set());
+		}
+		// The folder's app:// URL, for images and stylesheets the page links relatively.
+		const base = this.app.vault.getResourcePath(file).replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+		return rewriteHtml(html, urls, base, HEIGHT_REPORTER);
+	}
+
+	/** A script as a data: URL with the right type, its own relative imports inlined too. */
+	private scriptUrl(path: string, seen: Set<string>): Promise<string> {
+		const cached = this.scripts.get(path);
+		if (cached) return cached;
+		const p = (async () => {
+			if (!(await this.app.vault.adapter.exists(path))) throw new Error(`script not found: ${path}`);
+			let code = await this.app.vault.adapter.read(path);
+			const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+			const urls: Record<string, string> = {};
+			seen.add(path);
+			for (const spec of relativeSpecifiers(code)) {
+				const dep = joinPath(dir, spec);
+				// An import cycle cannot be expressed with data: URLs; leave that edge as is.
+				if (dep && !seen.has(dep)) urls[spec] = await this.scriptUrl(dep, seen);
+			}
+			code = replaceSpecifiers(code, urls);
+			return dataUrl(code, 'text/javascript');
+		})();
+		this.scripts.set(path, p);
+		p.catch(() => this.scripts.delete(path));
+		return p;
+	}
+
+	/** Authored height on wide panes; the content's own height once the page goes narrow. */
+	private fit(frame: HTMLIFrameElement): void {
+		const content = Number(frame.dataset.contentHeight);
+		const narrow = frame.clientWidth > 0 && frame.clientWidth <= NARROW;
+		frame.style.height = `${narrow && content > 0 ? content : Number(frame.dataset.height)}px`;
+	}
+
+	/** A page or script changed on disk: rebuild every frame. */
+	private refresh(): void {
+		this.scripts.clear();
 		document.querySelectorAll<HTMLIFrameElement>('iframe.html-embeds-frame').forEach((f) => {
-			if (f.dataset.path === file.path) f.setAttribute('src', src);
+			const file = this.app.vault.getAbstractFileByPath(f.dataset.path ?? '');
+			if (file instanceof TFile) this.loadFrame(f, file);
 		});
 	}
+}
+
+/** Text as a base64 data: URL (FileReader handles large files and any Unicode). */
+function dataUrl(text: string, type: string): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const r = new FileReader();
+		r.onload = () => resolve(String(r.result).replace(/^data:[^;,]*/, `data:${type}`));
+		r.onerror = () => reject(r.error);
+		r.readAsDataURL(new Blob([text], { type }));
+	});
 }
